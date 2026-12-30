@@ -1,6 +1,6 @@
 #pragma once
 // Night Red: big, dim and red only.
-#include "draw_common.h"
+#include "metar.h"
 
 namespace night {
 static constexpr uint16_t BG = rgb(0x050000), RED = rgb(0xff3b30), MID = rgb(0xc22a22), DIM = rgb(0x5a1410);
@@ -99,5 +99,33 @@ static void log(Ink &g, const Scene &s) {
   g.text(F(raj, 86), 120, 142, fmt("%d", y.seen), RED);
   g.text(F(raj, 15), 120, 166, "AIRCRAFT", MID);
   g.text(F(raj, 18), 120, 196, fmt("%d NEW TYPE%s", y.newTypes, y.newTypes == 1 ? "" : "S"), RED);
+}
+static void report(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 112, 2, DIM);
+  g.text(F(raj, 15), 120, 32, k.station, MID);
+  g.text(F(raj, 38), 120, 74, k.category, RED);
+  g.text(F(raj, 30), 120, 112, windShort(k), RED);
+  g.text(F(raj, 18), 120, 138, cloudText(k), RED);
+  g.text(F(raj, 18), 120, 162, fmt("VIS %s · %s", visibilityText(k), temperature(k.tempC)), RED);
+  g.text(F(raj, 22), 120, 188, altimeter(k.altimeterHpa), RED);
+  g.text(F(raj, 13), 120, 210, reportAge(s), MID);
+}
+static void raw(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 112, 2, DIM);
+  g.text(F(raj, 15), 120, 34, "METAR", MID);
+  drawReport(g, k, F(raj, 22), 25, F(raj, 15), 18, RED, 44, 196, 188);
+  g.text(F(raj, 13), 120, 212, reportAge(s), MID);
+}
+static void plain(Ink &g, const Scene &s) {
+  if (!s.sky.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 112, 2, DIM);
+  drawPlain(g, s, {F(raj, 13), F(raj, 22), F(raj, 15), F(raj, 38), F(raj, 15), MID, RED, RED, MID});
 }
 }  // namespace night

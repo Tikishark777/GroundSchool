@@ -1,6 +1,6 @@
 #pragma once
 // Glass Cockpit: airliner instruments.
-#include "draw_common.h"
+#include "metar.h"
 
 namespace glass {
 static constexpr uint16_t BG = 0, WHITE = rgb(0xffffff), MAGENTA = rgb(0xff4fd8), CYAN = rgb(0x3fe0ff),
@@ -167,5 +167,37 @@ static void log(Ink &g, const Scene &s) {
   gauge(g, 74, 162, y.highest / 45000.0f, fmt("%.0f", y.highest / 100), "MAX FL");
   gauge(g, 166, 162, y.closest < 0 ? 0 : 1 - y.closest / 10, y.closest < 0 ? "--" : fmt("%.1f", inUnits(y.closest, s.units)),
         fmt("MIN %s", unitName(s.units)));
+}
+static void report(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 108, 1.2f, WHITE);
+  g.text(F(b612, 15), 120, 38, k.station, WHITE);
+  g.text(F(b612, 13), 120, 56, k.category, !strcmp(k.category, "VFR") ? GREEN : !strcmp(k.category, "MVFR") ? CYAN : RED);
+  static const char *NAME[] = {"WIND", "VIS", "TEMP", "DEW", "BARO"};
+  const char *value[] = {windText(k), visibilityText(k), temperature(k.tempC), temperature(k.dewC), altimeter(k.altimeterHpa)};
+  for (int i = 0; i < 5; i++) {
+    g.text(F(b612, 11), 38, 80 + i * 19, NAME[i], CYAN, LEFT);
+    g.text(F(b612, 13), 84, 80 + i * 19, value[i], GREEN, LEFT);
+  }
+  g.text(F(b612, 12), 120, 176, cloudText(k), WHITE);
+  g.text(F(b612, 11), 120, 193, weatherText(k), AMBER);
+  g.text(F(b612, 11), 120, 211, reportAge(s), CYAN);
+}
+static void raw(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 108, 1.2f, WHITE);
+  g.text(F(b612, 13), 120, 36, "METAR", CYAN);
+  drawReport(g, k, F(b612, 15), 21, F(b612, 12), 16, GREEN, 46, 192, 180);
+  g.text(F(b612, 11), 120, 208, reportAge(s), CYAN);
+}
+static void plain(Ink &g, const Scene &s) {
+  if (!s.sky.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  g.ring(120, 120, 108, 1.2f, WHITE);
+  drawPlain(g, s, {F(b612, 11), F(b612, 18), F(b612, 13), F(b612, 26), F(b612, 12), CYAN, WHITE, GREEN, AMBER});
 }
 }  // namespace glass

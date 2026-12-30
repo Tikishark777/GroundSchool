@@ -1,6 +1,6 @@
 #pragma once
 // Phosphor: the classic green scope.
-#include "draw_common.h"
+#include "metar.h"
 
 namespace phosphor {
 static constexpr uint16_t BG = rgb(0x010801), ON = rgb(0x5cff7a), DIM = rgb(0x1c6b30), MID = rgb(0x3fc45c),
@@ -140,5 +140,36 @@ static void log(Ink &g, const Scene &s) {
     const int h = (int)(12 * y.hours[i] / most + 0.5f);
     g.rect(72 + i * 4, 217 - h, 3, h, ON);
   }
+}
+static void report(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  rim(g);
+  g.text(F(mono, 14), 120, 36, fmt("%s · %s", k.station, k.category), ON);
+  g.line(44, 46, 196, 46, 1, DIM);
+  g.text(F(mono, 18), 120, 70, windText(k), ON);
+  g.text(F(mono, 15), 120, 92, fmt("VIS %s", visibilityText(k)), ON);
+  g.text(F(mono, 15), 120, 112, cloudText(k), ON);
+  g.text(F(mono, 15), 120, 132, fmt("TEMP %s  DEW %s", temperature(k.tempC), temperature(k.dewC)), ON);
+  g.text(F(mono, 15), 120, 152, fmt("ALTIMETER %s", altimeter(k.altimeterHpa)), ON);
+  g.text(F(mono, 14), 120, 176, weatherText(k), ALERT);
+  g.line(44, 188, 196, 188, 1, DIM);
+  g.text(F(mono, 12), 120, 206, reportAge(s), MID);
+}
+static void raw(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  rim(g);
+  g.text(F(mono, 14), 120, 36, fmt("METAR · %s", k.category), MID);
+  drawReport(g, k, F(mono, 18), 22, F(mono, 14), 17, ON, 46, 196, 188);
+  g.text(F(mono, 12), 120, 212, reportAge(s), MID);
+}
+static void plain(Ink &g, const Scene &s) {
+  if (!s.sky.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  rim(g);
+  drawPlain(g, s, {F(mono, 12), F(mono, 18), F(mono, 14), F(mono, 34), F(mono, 14), MID, ON, ON, ALERT});
 }
 }  // namespace phosphor

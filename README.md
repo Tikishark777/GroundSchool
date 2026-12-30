@@ -1,6 +1,6 @@
 # Ground School
 
-An aviation desk clock for an ESP32 with two round displays. **Version 0.9.0 (test).**
+An aviation desk clock for an ESP32 with two round displays. **Version 0.9.2 (test).**
 
 **[Install it from your browser](https://tikishark777.github.io/GroundSchool/)** in Chrome or Edge on a computer.
 
@@ -16,6 +16,9 @@ An aviation desk clock for an ESP32 with two round displays. **Version 0.9.0 (te
 | Look Up | Which way to look and how high |
 | Runway wind | The latest airport report over the runway, with crosswind and headwind |
 | Spotter's log | Today's count, closest, highest, commonest and new types |
+| Weather report | The airport's METAR in plain words |
+| METAR as written | The report as pilots read it, without the remarks |
+| METAR in plain words | The same report in everyday language: sky, temperature, wind, how far you can see |
 
 Show one screen or rotate your own list on each side. An aircraft sending an emergency squawk (7500, 7600 or 7700) takes over the card and Look Up.
 

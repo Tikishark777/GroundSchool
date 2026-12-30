@@ -1,6 +1,6 @@
 #pragma once
 // Warbird 1944: brass bezels, typed cards and an amber wartime scope.
-#include "draw_common.h"
+#include "metar.h"
 
 namespace warbird {
 static constexpr uint16_t BRASS = rgb(0xb08d4a), BRASS2 = rgb(0x6e5424), SCREW = rgb(0xd8bd7a), CREAM = rgb(0xefe4c6),
@@ -157,5 +157,37 @@ static void log(Ink &g, const Scene &s) {
   g.text(F(elite, 17), 120, 154, fmt("%d AIRCRAFT", y.seen), CREAM);
   g.text(F(elite, 12), 120, 176, fmt("%d NEW TYPE%s", y.newTypes, y.newTypes == 1 ? "" : "S"), AMBER);
   g.text(F(elite, 12), 120, 194, y.closest < 0 ? "CLOSEST --" : fmt("CLOSEST %.1f %s", inUnits(y.closest, s.units), unitName(s.units)), CREAM);
+}
+static void report(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "AWAITING REPORT"); return; }
+  bezel(g, CREAM);
+  g.text(F(elite, 11), 120, 42, "WEATHER REPORT", RED);
+  g.text(F(ops, 22), 120, 66, k.station, INK);
+  g.line(44, 75, 196, 75, 1.2f, INK);
+  g.text(F(elite, 13), 120, 92, fmt("WIND %s", windText(k)), INK);
+  g.text(F(elite, 13), 120, 109, fmt("VISIBILITY %s", visibilityText(k)), INK);
+  g.text(F(elite, 13), 120, 126, cloudText(k), INK);
+  g.text(F(elite, 13), 120, 143, fmt("TEMP %s  DEW %s", temperature(k.tempC), temperature(k.dewC)), INK);
+  g.text(F(elite, 13), 120, 160, fmt("ALTIMETER %s", altimeter(k.altimeterHpa)), INK);
+  g.text(F(elite, 11), 120, 175, weatherText(k), RED);
+  g.rect(70, 182, 100, 20, INK);
+  g.text(F(elite, 13), 120, 197, k.category, AMBER);
+  g.text(F(elite, 11), 120, 215, reportAge(s), INK);
+}
+static void raw(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "AWAITING REPORT"); return; }
+  bezel(g, CREAM);
+  g.text(F(elite, 11), 120, 42, "TELETYPE · METAR", RED);
+  g.line(44, 50, 196, 50, 1.2f, INK);
+  drawReport(g, k, F(elite, 15), 20, F(elite, 12), 16, INK, 54, 190, 172);
+  g.line(44, 194, 196, 194, 1.2f, INK);
+  g.text(F(elite, 11), 120, 209, reportAge(s), INK);
+}
+static void plain(Ink &g, const Scene &s) {
+  if (!s.sky.ready) { message(g, "WEATHER", "AWAITING REPORT"); return; }
+  bezel(g, CREAM);
+  drawPlain(g, s, {F(elite, 11), F(elite, 17), F(elite, 13), F(ops, 22), F(elite, 12), RED, INK, INK, RED});
 }
 }  // namespace warbird

@@ -1,6 +1,6 @@
 #pragma once
 // Tower: a modern controller's scope, data blocks and flight strips.
-#include "draw_common.h"
+#include "metar.h"
 
 namespace tower {
 static constexpr uint16_t BG = rgb(0x0f1a27), WHITE = rgb(0xeef4fa), GREY = rgb(0x7f93a8), AMBER = rgb(0xffc24a),
@@ -157,5 +157,44 @@ static void log(Ink &g, const Scene &s) {
   g.text(F(plex, 11), 158, 170, "CLOSEST", GREY);
   g.text(F(plex, 18), 158, 191, y.closest < 0 ? "--" : fmt("%.1f %s", inUnits(y.closest, s.units), unitName(s.units)), WHITE);
   g.text(F(plex, 11), 120, 212, most > 0 ? fmt("BUSIEST %02d:00", hour) : "NOTHING YET", GREY);
+}
+static void header(Ink &g, const Sky &k) {
+  g.fill(BG);
+  rim(g);
+  g.rect(76, 24, 88, 20, !strcmp(k.category, "VFR") ? GREEN : !strcmp(k.category, "MVFR") ? rgb(0x2a62b8) : rgb(0xa8352a));
+  g.text(F(plex, 13), 120, 39, fmt("%s %s", k.category, k.station), WHITE);
+}
+static void report(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  header(g, k);
+  g.rect(30, 52, 180, 134, STRIP);
+  g.text(F(plexb, 22), 120, 76, windText(k), WHITE);
+  g.line(38, 86, 202, 86, 1, LINE);
+  g.text(F(plex, 11), 76, 101, "VISIBILITY", GREY);
+  g.text(F(plex, 13), 76, 116, visibilityText(k), WHITE);
+  g.text(F(plex, 11), 164, 101, "ALTIMETER", GREY);
+  g.text(F(plex, 13), 164, 116, altimeter(k.altimeterHpa), WHITE);
+  g.text(F(plex, 11), 76, 135, "TEMP", GREY);
+  g.text(F(plex, 13), 76, 150, temperature(k.tempC), WHITE);
+  g.text(F(plex, 11), 164, 135, "DEW POINT", GREY);
+  g.text(F(plex, 13), 164, 150, temperature(k.dewC), WHITE);
+  g.line(38, 160, 202, 160, 1, LINE);
+  g.text(F(plex, 13), 120, 177, cloudText(k), WHITE);
+  g.text(F(plex, 12), 120, 201, weatherText(k), AMBER);
+  g.text(F(plex, 11), 120, 217, reportAge(s), GREY);
+}
+static void raw(Ink &g, const Scene &s) {
+  const Sky &k = s.sky;
+  if (!k.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  header(g, k);
+  drawReport(g, k, F(plex, 18), 22, F(plex, 13), 17, WHITE, 52, 192, 188);
+  g.text(F(plex, 11), 120, 208, fmt("%s · %s", reportZulu(k), reportAge(s)), GREY);
+}
+static void plain(Ink &g, const Scene &s) {
+  if (!s.sky.ready) { message(g, "WEATHER", "WAITING FOR A REPORT"); return; }
+  g.fill(BG);
+  rim(g);
+  drawPlain(g, s, {F(plex, 11), F(plexb, 22), F(plex, 13), F(plexb, 34), F(plex, 13), GREY, WHITE, WHITE, AMBER});
 }
 }  // namespace tower

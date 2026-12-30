@@ -1,5 +1,5 @@
 /*
- * Ground School v0.9.0 - an aviation desk clock on two round screens.
+ * Ground School v0.9.2 - an aviation desk clock on two round screens.
  * MIT License. Pin layout follows GulfCoastMaker's SkyOrb.
  * Data: ADSB.lol / adsb.fi (aircraft), adsbdb.com (routes), aviationweather.gov
  * (weather), Open-Meteo (time zone, sunrise), OurAirports, OpenStreetMap.
@@ -22,11 +22,11 @@
 #include "airports.h"
 #include "web_ui.h"
 
-static const char VERSION[] = "0.9.0";
-static const char AGENT[] = "GroundSchool/0.9.0 (+https://github.com/Tikishark777/GroundSchool)";
+static const char VERSION[] = "0.9.2";
+static const char AGENT[] = "GroundSchool/0.9.2 (+https://github.com/Tikishark777/GroundSchool)";
 
 struct Settings {
-  String site = "Seattle, WA", ssid, password, follow;
+  String site = "Seattle, WA", ssid, password, follow, station;
   double lat = 47.6062, lon = -122.3321;
   int rightScreen = SCREEN_RADAR, leftScreen = SCREEN_ROTATE;
   int rightMask = ALL_SCREENS, leftMask = ALL_SCREENS & ~(1 << SCREEN_RADAR);
@@ -204,7 +204,7 @@ static bool *boolSetting(Settings &s, int i) {
 static void savePrefs() {
   Settings s = snapshot();
   prefs.putString("site", s.site); prefs.putString("ssid", s.ssid); prefs.putString("password", s.password);
-  prefs.putString("follow", s.follow);
+  prefs.putString("follow", s.follow); prefs.putString("station", s.station);
   prefs.putDouble("lat", s.lat); prefs.putDouble("lon", s.lon);
   for (int i = 0; i < 13; i++) prefs.putInt(INTS[i], *intSetting(s, i));
   for (int i = 0; i < 6; i++) prefs.putBool(BOOLS[i], *boolSetting(s, i));
@@ -227,6 +227,7 @@ static void loadPrefs() {
   Settings &s = settings;
   s.site = prefs.getString("site", s.site); s.ssid = prefs.getString("ssid", ""); s.password = prefs.getString("password", "");
   s.follow = prefs.getString("follow", "");
+  s.station = prefs.getString("station", "");
   s.lat = prefs.getDouble("lat", s.lat); s.lon = prefs.getDouble("lon", s.lon);
   for (int i = 0; i < 13; i++) *intSetting(s, i) = prefs.getInt(INTS[i], *intSetting(s, i));
   for (int i = 0; i < 6; i++) *boolSetting(s, i) = prefs.getBool(BOOLS[i], *boolSetting(s, i));
@@ -545,24 +546,47 @@ static bool fetchWeather() {
     for (int k = n - 1; k > at; k--) best[k] = best[k - 1];
     best[at] = {i, miles};
   }
-  if (!n) return true;
+  // A chosen station goes first; the nearest ones stand in if it has no report.
+  struct Wanted { char code[5]; int index; } want[11];
+  int wanted = 0;
+  if (s.station.length()) {
+    strlcpy(want[0].code, s.station.c_str(), sizeof(want[0].code));
+    want[0].index = -1;
+    for (int i = 0; i < AIRPORT_COUNT && want[0].index < 0; i++)
+      if (s.station == AIRPORTS[i].code) want[0].index = i;
+    wanted = 1;
+  }
+  for (int i = 0; i < n; i++) {
+    if (s.station == AIRPORTS[best[i].index].code) continue;
+    strlcpy(want[wanted].code, AIRPORTS[best[i].index].code, sizeof(want[0].code));
+    want[wanted++].index = best[i].index;
+  }
+  if (!wanted) return true;
   String ids;
-  for (int i = 0; i < n; i++) ids += String(i ? "," : "") + AIRPORTS[best[i].index].code;
+  for (int i = 0; i < wanted; i++) ids += String(i ? "," : "") + want[i].code;
   JsonDocument filter, doc;
-  for (const char *k : {"icaoId", "obsTime", "temp", "dewp", "wdir", "wspd", "wgst", "visib", "altim", "fltCat", "cover", "clouds"})
+  for (const char *k : {"icaoId", "obsTime", "temp", "dewp", "wdir", "wspd", "wgst", "visib", "altim", "fltCat", "cover",
+                        "clouds", "rawOb", "wxString"})
     filter[0][k] = true;
   if (!getJson("https://aviationweather.gov/api/data/metar?format=json&ids=" + ids, doc, &filter)) return false;
   const time_t now = time(nullptr);
   Sky sky;
-  for (int i = 0; i < n && !sky.ready; i++) {  // nearest first
-    const Airport &a = AIRPORTS[best[i].index];
+  for (int i = 0; i < wanted && !sky.ready; i++) {
+    const Airport *a = want[i].index < 0 ? nullptr : &AIRPORTS[want[i].index];
     for (JsonObject o : doc.as<JsonArray>()) {
-      if (strcmp(o["icaoId"] | "", a.code) || now - (time_t)(o["obsTime"] | 0L) > 3 * 3600) continue;
+      if (strcmp(o["icaoId"] | "", want[i].code) || now - (time_t)(o["obsTime"] | 0L) > 3 * 3600) continue;
       sky.ready = true;
       sky.observed = o["obsTime"] | 0L;
-      strlcpy(sky.station, a.code, sizeof(sky.station));
-      strlcpy(sky.runway, a.runway, sizeof(sky.runway));
-      sky.runwayHeading = a.heading < 360 ? a.heading : -1;
+      strlcpy(sky.station, want[i].code, sizeof(sky.station));
+      if (a) strlcpy(sky.runway, a->runway, sizeof(sky.runway));
+      sky.runwayHeading = a && a->heading < 360 ? a->heading : -1;
+      const char *raw = o["rawOb"] | "";
+      if (!strncmp(raw, "METAR ", 6) || !strncmp(raw, "SPECI ", 6)) raw += 6;
+      strlcpy(sky.raw, raw, sizeof(sky.raw));
+      if (char *remarks = strstr(sky.raw, " RMK")) *remarks = 0;
+      strlcpy(sky.weather, o["wxString"] | "", sizeof(sky.weather));
+      if (o["visib"].is<const char *>()) strlcpy(sky.visibility, o["visib"].as<const char *>(), sizeof(sky.visibility));
+      else if (!o["visib"].isNull()) snprintf(sky.visibility, sizeof(sky.visibility), "%g", o["visib"].as<float>());
       sky.windDir = o["wdir"].is<int>() ? o["wdir"].as<int>() : -1;
       sky.windKt = o["wspd"] | 0;
       sky.gustKt = o["wgst"] | 0;
@@ -571,6 +595,10 @@ static bool fetchWeather() {
       sky.altimeterHpa = o["altim"].isNull() ? NAN : o["altim"].as<float>();
       for (JsonObject layer : o["clouds"].as<JsonArray>()) {
         const char *cover = layer["cover"] | "";
+        if (sky.layers < 3) {
+          strlcpy(sky.layer[sky.layers].cover, cover, sizeof(sky.layer[0].cover));
+          sky.layer[sky.layers++].base = layer["base"] | -1;
+        }
         if ((!strcmp(cover, "BKN") || !strcmp(cover, "OVC")) && sky.ceilingFt < 0) sky.ceilingFt = layer["base"] | -1;
       }
       const char *cat = o["fltCat"] | "";
@@ -719,7 +747,7 @@ static void sendState() {
   const bool online = WiFi.status() == WL_CONNECTED;
   d["version"] = VERSION; d["connected"] = online; d["ip"] = online ? WiFi.localIP().toString() : String("192.168.4.1");
   d["network"] = online ? WiFi.SSID() : String(""); d["locked"] = pagePassword.length() > 0;
-  d["siteName"] = s.site; d["lat"] = s.lat; d["lon"] = s.lon; d["follow"] = s.follow;
+  d["siteName"] = s.site; d["lat"] = s.lat; d["lon"] = s.lon; d["follow"] = s.follow; d["station"] = s.station;
   d["rightScreen"] = s.rightScreen; d["leftScreen"] = s.leftScreen; d["rightMask"] = s.rightMask; d["leftMask"] = s.leftMask;
   d["rotateSeconds"] = s.rotateSeconds; d["theme"] = s.theme; d["units"] = s.units; d["range"] = s.range;
   d["tags"] = s.tags; d["maxAlt"] = s.maxAlt;
@@ -768,6 +796,15 @@ static void saveSettings() {
     f.toUpperCase();
     s.follow = f.substring(0, 9);
   }
+  if (server.hasArg("station")) {
+    String code = server.arg("station");
+    code.trim();
+    code.toUpperCase();
+    bool fine = !code.length() || (code.length() >= 3 && code.length() <= 4);
+    for (unsigned i = 0; i < code.length(); i++) fine = fine && isalnum(code[i]);
+    if (!fine) { fail("Use an airport code such as KSEA, or leave it empty"); return; }
+    s.station = code;
+  }
   s.rightScreen = pick("rightScreen", s.rightScreen); s.leftScreen = pick("leftScreen", s.leftScreen);
   s.rightMask = pick("rightMask", s.rightMask); s.leftMask = pick("leftMask", s.leftMask);
   s.rotateSeconds = pick("rotateSeconds", s.rotateSeconds); s.theme = pick("theme", s.theme);
@@ -793,10 +830,11 @@ static void saveSettings() {
   {
     Locked lock(dataGuard);
     if (reach) { liveCount = 0; liveAt = 0; strlcpy(feedNote, "WAITING", sizeof(feedNote)); }
-    if (moved) { skyNow = Sky(); sunriseNow[0] = sunsetNow[0] = 0; }
+    if (moved || s.station != before.station) skyNow = Sky();
+    if (moved) sunriseNow[0] = sunsetNow[0] = 0;
   }
   savePrefs();
-  if (reach) fetchWanted = true;
+  if (reach || s.station != before.station) fetchWanted = true;
   redraw = true;
   done("Saved. No restart needed.");
 }
@@ -955,6 +993,7 @@ static void buildScene(const Settings &s, uint32_t ms, time_t now) {
   }
   Locked lock(dataGuard);
   scene.sky = skyNow;
+  scene.reportAge = skyNow.ready && now > (time_t)skyNow.observed ? (int)((now - skyNow.observed) / 60) : -1;
   scene.tally = tally;
   memcpy(scene.sunrise, sunriseNow, sizeof(scene.sunrise));
   memcpy(scene.sunset, sunsetNow, sizeof(scene.sunset));

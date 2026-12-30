@@ -35,6 +35,10 @@ struct Sky {  // the weather report nearest home
   float tempC = NAN, dewC = NAN, altimeterHpa = NAN;
   char visibility[8] = "";
   uint32_t observed = 0;
+  char raw[180] = "";     // the report as written, without its remarks
+  char weather[12] = "";  // codes such as "-RA BR"
+  uint8_t layers = 0;
+  struct Layer { char cover[4]; int base; } layer[3] = {};
 };
 
 struct Tally {  // what has been seen since local midnight
@@ -68,6 +72,7 @@ struct Scene {
   int units = 0;           // 0 statute miles, 1 nautical, 2 kilometres
   int tags = 1;            // 0 none, 1 callsign and altitude, 2 callsign only, 3 altitude only
   bool altitudeColours = false, clock24 = false;
+  int reportAge = -1;      // minutes since the weather report was made
   float sweep = -1;        // degrees; negative when the sweep is off
   bool feedOk = false;     // aircraft data is current
   const char *note = "WAITING";

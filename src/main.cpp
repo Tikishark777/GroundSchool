@@ -1,5 +1,5 @@
 /*
- * Ground School v0.9.2 - an aviation desk clock on two round screens.
+ * Ground School v1.0.0 - an aviation desk clock on two round screens.
  * MIT License. Pin layout follows GulfCoastMaker's SkyOrb.
  * Data: ADSB.lol / adsb.fi (aircraft), adsbdb.com (routes), aviationweather.gov
  * (weather), Open-Meteo (time zone, sunrise), OurAirports, OpenStreetMap.
@@ -22,8 +22,8 @@
 #include "airports.h"
 #include "web_ui.h"
 
-static const char VERSION[] = "0.9.2";
-static const char AGENT[] = "GroundSchool/0.9.2 (+https://github.com/Tikishark777/GroundSchool)";
+static const char VERSION[] = "1.0.0";
+static const char AGENT[] = "GroundSchool/1.0.0 (+https://github.com/Tikishark777/GroundSchool)";
 
 struct Settings {
   String site = "Seattle, WA", ssid, password, follow, station;
